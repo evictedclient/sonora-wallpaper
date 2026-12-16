@@ -1,0 +1,11 @@
+[package]
+name = "sonora-wallpapers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sonora-core = { path = "../sonora-core" }
+
+[dev-dependencies]
+naga = { version = "=26.0.0", features = ["wgsl-in"] }

@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/sonora-core",
+  "crates/sonora-audio",
+  "crates/sonora-desktop",
+  "crates/sonora-render",
+  "crates/sonora-wallpapers",
+  "crates/sonora-runtime",
+]
+exclude = [".worktrees"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Sonora contributors"]
+repository = "https://github.com/evictedclient/sonora-wallpaper"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "unwind"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2

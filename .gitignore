@@ -1,0 +1,30 @@
+# Build output
+/target/
+**/dist/
+**/node_modules/
+**/src-tauri/gen/
+**/*.tsbuildinfo
+
+# Isolated agent worktrees
+.worktrees/
+
+# Local runtime output
+*.log
+/tmp/
+/apps/studio/public/thumbs/_local/
+
+# Secrets — never commit
+.env
+.env.*
+cookies.json
+cookie.txt
+token.json
+token.pickle
+client_secret.json
+*.pem
+*.key
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
