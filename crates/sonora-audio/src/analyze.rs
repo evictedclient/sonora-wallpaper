@@ -58,8 +58,7 @@ impl FftPlan {
         let n = self.n;
         debug_assert_eq!(re.len(), n);
         debug_assert_eq!(im.len(), n);
-        for i in 0..n {
-            let j = self.bitrev[i];
+        for (i, &j) in self.bitrev.iter().enumerate() {
             if j > i {
                 re.swap(i, j);
                 im.swap(i, j);
