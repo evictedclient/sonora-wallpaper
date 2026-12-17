@@ -436,7 +436,7 @@ pub fn render_thumbnail(
 /// Encode RGBA8 pixels as JPEG.
 pub fn encode_jpeg(readback: &Readback, quality: u8) -> Result<Vec<u8>, RenderError> {
     let mut rgb = Vec::with_capacity((readback.width * readback.height * 3) as usize);
-    for px in readback.pixels.chunks_exact(4) {
+    for px in readback.pixels.as_chunks::<4>().0 {
         rgb.extend_from_slice(&px[..3]);
     }
     let mut out = Vec::new();
