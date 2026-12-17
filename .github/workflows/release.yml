@@ -1,0 +1,48 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build NSIS installer and publish release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/studio/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "apps/studio/src-tauri -> target"
+      - name: Install frontend dependencies
+        working-directory: apps/studio
+        run: npm ci
+      - name: Build and publish installer
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/studio
+          tagName: ${{ github.ref_name }}
+          releaseName: "Sonora ${{ github.ref_name }}"
+          releaseBody: |
+            Windows installer for Sonora ${{ github.ref_name }}.
+
+            - Music-reactive desktop wallpapers for Windows 10/11 (x64)
+            - WASAPI loopback audio analysis, wgpu renderer, multi-monitor support
+            - Sonora Studio: node graph, timeline, WGSL editor, live preview, audio analyser
+            - Per-user NSIS installer (no administrator rights required)
+
+            See the README and docs/ for details.
+          releaseDraft: false
+          prerelease: false
+          args: --bundles nsis
