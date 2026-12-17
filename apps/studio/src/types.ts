@@ -248,6 +248,7 @@ export interface LoadedDoc {
   doc: WallpaperDoc;
   builtin: boolean;
   thumbnail: string | null;
+  assets: Record<string, string>;
 }
 
 export interface PreviewFrame {

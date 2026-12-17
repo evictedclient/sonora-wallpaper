@@ -67,7 +67,8 @@ the headless renderer.
   `bloom`, `vignette`, `exposure`, `grain`, `chromatic`, `saturation`.
 - `timeline.tracks` hold keyframes for layer transforms (`x`, `y`, `scale`,
   `rotation`, `opacity`) and post effects. Tracks loop over `timeline.duration`
-  and are sampled with smooth interpolation, then combined with graph outputs.
+  and are sampled with smooth interpolation. A track overrides the keyed
+  transform or post value; graph outputs drive the remaining slots.
 - `doc_has_audio_reactivity` walks incoming edges from every bound output and
   requires at least one audio node upstream. Export and import reject documents
   that fail this check.

@@ -177,8 +177,6 @@ impl Viewport {
             bloom_b_view.clone(),
         ];
         let textures = vec![scene_tex.clone(), bloom_a.clone(), bloom_b.clone(), ldr_tex.clone()];
-        let _ = (&scene_tex, &bloom_a, &bloom_b, &ldr_tex, &scene_view, &bloom_a_view, &bloom_b_view, &ldr_view);
-        let _ = (scene_tex, bloom_a, bloom_b, ldr_tex, scene_view, bloom_a_view, bloom_b_view);
 
         Self {
             base_width,

@@ -47,7 +47,7 @@ pub fn builtin_by_id(id: &str) -> Option<WallpaperDoc> {
 }
 
 pub fn is_builtin_id(id: &str) -> bool {
-    BUILTIN_IDS.contains(&id)
+    BUILTIN_IDS.contains(&id) || id == STARTER_TEMPLATE_ID
 }
 
 /// The blank-ish starting point the Studio duplicates when a user creates a
@@ -668,7 +668,7 @@ mod tests {
         assert_eq!(ids.len(), 5, "built-in ids must be unique");
         assert!(builtin_by_id(DEFAULT_WALLPAPER_ID).is_some());
         assert!(is_builtin_id("aether-dust"));
-        assert!(!is_builtin_id("reactive-starter"));
+        assert!(is_builtin_id("reactive-starter"));
     }
 
     #[test]

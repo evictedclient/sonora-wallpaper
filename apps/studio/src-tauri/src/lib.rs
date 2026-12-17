@@ -212,6 +212,8 @@ struct LoadedDoc {
     doc: WallpaperDoc,
     builtin: bool,
     thumbnail: Option<String>,
+    /// Referenced image assets, keyed by relative asset name, base64 encoded.
+    assets: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -382,10 +384,16 @@ fn list_wallpapers(state: State<'_, AppState>) -> Vec<WallpaperSummary> {
 fn load_wallpaper(state: State<'_, AppState>, id: String) -> Result<LoadedDoc, String> {
     let loaded = state.lib.load(&id)?;
     let thumbnail = thumbnail_for(&state, &id);
+    let assets = loaded
+        .assets
+        .into_iter()
+        .map(|(name, bytes)| (name, STANDARD.encode(bytes)))
+        .collect();
     Ok(LoadedDoc {
         doc: loaded.doc,
         builtin: loaded.builtin,
         thumbnail,
+        assets,
     })
 }
 
@@ -796,6 +804,14 @@ pub fn run() {
                 }
             }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             bootstrap,

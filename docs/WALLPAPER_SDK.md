@@ -121,7 +121,7 @@ The evaluator supports these node kinds. Inputs are named `a`, `b` and `t`
 | `math.smooth` | a | attack/release envelope follower (`attack`, `release` seconds) |
 | `math.wrap01` | a | fractional part of a |
 
-Unconnected inputs evaluate to 0. Nodes with no inputs ignore incoming wires.
+Unconnected inputs evaluate to 0; the `t` input of `math.mix` evaluates to 0.5 when unconnected. Nodes with no inputs ignore incoming wires.
 
 ## Graph outputs
 
@@ -153,8 +153,9 @@ Tracks animate layer transforms (`x`, `y`, `scale`, `rotation`, `opacity`) and
 post effects (`bloom`, `vignette`, `exposure`, `grain`, `chromatic`,
 `saturation`). Keyframes are `{ "t": seconds, "value": number }`; tracks loop
 over `timeline.duration` and are sampled with smooth interpolation. Timeline
-values are combined with graph-driven values (for example, scale keyframes
-multiply the layer scale while `intensity` still follows the music).
+a track overrides the keyed transform or post value, while the other slots still
+follow the graph (for example, scale keyframes set the layer scale while
+`intensity` still follows the music).
 
 ## WGSL shader API
 
@@ -166,7 +167,7 @@ multiply the layer scale while `intensity` still follows the music).
 | `u.time` | `x` seconds, `y` delta time, `z` timeline position, `w` layer opacity |
 | `u.audio_a` | `x` level, `y` bass, `z` mid, `w` treble |
 | `u.audio_b` | `x` beat, `y` beat phase, `z` bass pulse, `w` energy |
-| `u.audio_c` | `x` tempo/180, `y` low-mid, `z` high-mid, `w` reserved |
+| `u.audio_c` | `x` low-mid, `y` high-mid, `z` tempo/180, `w` 1 when a tempo is known, else 0 |
 | `u.controls` | `x` intensity, `y` speed, `z` pulse, `w` energy |
 | `u.extra` | `x` hue, `y` glow, `z` warp, `w` reveal |
 | `u.transform` | `x` offset x, `y` offset y, `z` scale, `w` rotation (radians) |

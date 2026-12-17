@@ -250,10 +250,6 @@ export function Inspector({
             }
             mutate((d) => {
               d.layers = d.layers.filter((l) => l.id !== layer.id);
-              d.graph.edges = d.graph.edges.filter((e) => {
-                const from = d.graph.nodes.find((n) => n.id === e.from);
-                return !!from;
-              });
               d.graph.outputs = d.graph.outputs.filter((o) => !o.slot.startsWith(`layer:${layer.id}:`));
               d.timeline.tracks = d.timeline.tracks.filter((t) => !t.target.startsWith(`layer:${layer.id}:`));
             });

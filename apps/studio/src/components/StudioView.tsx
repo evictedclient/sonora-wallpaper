@@ -123,7 +123,7 @@ export function StudioView({ id, onClose, onSaved, onToast }: Props) {
         if (cancelled) return;
         setDoc(loaded.doc);
         setBuiltin(loaded.builtin);
-        setAssets({});
+        setAssets(loaded.assets ?? {});
         setSelectedLayerId(loaded.doc.layers[0]?.id ?? null);
         setSelectedNodeId(null);
         setSelectedEdgeId(null);
@@ -251,7 +251,8 @@ export function StudioView({ id, onClose, onSaved, onToast }: Props) {
 
   const handleClose = useCallback(async () => {
     if (dirty && !builtin) {
-      await save(true);
+      const ok = await save(true);
+      if (!ok) return;
     }
     onClose();
   }, [dirty, builtin, save, onClose]);

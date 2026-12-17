@@ -39,8 +39,14 @@ export function CodeEditor({ doc, selectedLayerId, mutate, onToast }: Props) {
     if (docSource !== sourceRef.current && docSource !== lastSent.current) {
       setSource(docSource);
       lastSent.current = null;
+      setCheck({ state: "idle", message: "" });
     }
   }, [docSource, layer?.id]);
+
+  // A validation result belongs to the layer it was run on.
+  useEffect(() => {
+    setCheck({ state: "idle", message: "" });
+  }, [layer?.id]);
 
   // Debounced apply + validation while typing.
   useEffect(() => {

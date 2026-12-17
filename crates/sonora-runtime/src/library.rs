@@ -19,6 +19,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use sonora_core::validate::is_valid_id;
 use sonora_core::{
     pack_document, unpack_package, validate_document, LayerKind, ParamMap, WallpaperDoc,
     WallpaperSummary,
@@ -63,7 +64,7 @@ fn sanitize_id(raw: &str) -> String {
         } else if c == ' ' {
             out.push('-');
         }
-        if out.len() >= 48 {
+        if out.len() >= 64 {
             break;
         }
     }
@@ -71,7 +72,9 @@ fn sanitize_id(raw: &str) -> String {
     if out.len() < 2 {
         "wallpaper".to_string()
     } else if out.as_bytes()[0].is_ascii_digit() {
-        format!("w-{out}")
+        let mut prefixed = format!("w-{out}");
+        prefixed.truncate(64);
+        prefixed.trim_end_matches(['-', '_']).to_string()
     } else {
         out
     }
@@ -185,7 +188,7 @@ impl Library {
     }
 
     pub fn is_user_wallpaper(&self, id: &str) -> bool {
-        self.user_manifest_path(id).is_file()
+        is_valid_id(id) && self.user_manifest_path(id).is_file()
     }
 
     /// True when the id exists as a built-in or a user wallpaper.
@@ -220,7 +223,7 @@ impl Library {
                 // The folder name is the storage key; keep the summary id in
                 // sync with it even if the folder was renamed by hand.
                 if let Some(folder) = entry.file_name().to_str() {
-                    if folder != s.id && !is_builtin_id(folder) {
+                    if folder != s.id && !is_builtin_id(folder) && is_valid_id(folder) {
                         s.id = folder.to_string();
                     }
                 }
@@ -239,7 +242,7 @@ impl Library {
             return Ok(LoadedWallpaper {
                 doc,
                 assets: BTreeMap::new(),
-                builtin: false,
+                builtin: true,
             });
         }
         if let Some(doc) = builtin_by_id(id) {
@@ -248,6 +251,9 @@ impl Library {
                 assets: BTreeMap::new(),
                 builtin: true,
             });
+        }
+        if !is_valid_id(id) {
+            return Err(format!("invalid wallpaper id `{id}`"));
         }
         let path = self.user_manifest_path(id);
         let text = fs::read_to_string(&path).map_err(|e| format!("wallpaper `{id}` not found: {e}"))?;
@@ -277,13 +283,19 @@ impl Library {
         if !self.exists(&base) && base != STARTER_TEMPLATE_ID {
             return base;
         }
-        for n in 2..10_000 {
-            let candidate = format!("{base}-{n}");
+        for n in 2..10_000u32 {
+            let suffix = format!("-{n}");
+            let keep = 64usize.saturating_sub(suffix.len());
+            let stem = base[..base.len().min(keep)].trim_end_matches(['-', '_']);
+            let stem = if stem.is_empty() { "wallpaper" } else { stem };
+            let candidate = format!("{stem}{suffix}");
             if !self.exists(&candidate) {
                 return candidate;
             }
         }
-        format!("{base}-{}", sonora_now_ms())
+        let suffix = format!("-{}", sonora_now_ms());
+        let keep = 64usize.saturating_sub(suffix.len());
+        format!("{}{suffix}", &base[..base.len().min(keep)])
     }
 
     /// Validate and store a user wallpaper. Built-in ids are reserved: the
@@ -296,7 +308,7 @@ impl Library {
         if is_builtin_id(&doc.id) {
             return Err(format!("`{}` is a built-in wallpaper id and cannot be overwritten", doc.id));
         }
-        if doc.id.len() < 2 || doc.id.len() > 64 || sanitize_id(&doc.id) != doc.id {
+        if !is_valid_id(&doc.id) {
             return Err("Wallpaper id must use lowercase letters, digits, hyphen or underscore (2–64 characters).".into());
         }
         validate_document(doc).map_err(|e| e.to_string())?;
@@ -342,6 +354,9 @@ impl Library {
     pub fn delete_user_doc(&self, id: &str) -> Result<(), String> {
         if is_builtin_id(id) {
             return Err("Built-in wallpapers cannot be deleted.".into());
+        }
+        if !is_valid_id(id) {
+            return Err(format!("invalid wallpaper id `{id}`"));
         }
         let dir = self.user_dir(id);
         if dir.is_dir() {
@@ -410,7 +425,8 @@ impl Library {
     // ---- Thumbnails ------------------------------------------------------
 
     pub fn thumbnail_path(&self, id: &str) -> PathBuf {
-        self.thumbnails_dir().join(format!("{id}.jpg"))
+        let name = if is_valid_id(id) { id.to_string() } else { sanitize_id(id) };
+        self.thumbnails_dir().join(format!("{name}.jpg"))
     }
 
     pub fn save_thumbnail(&self, id: &str, jpeg: &[u8]) -> Result<(), String> {
@@ -638,5 +654,61 @@ mod tests {
         assert_eq!(sanitize_id("!!"), "wallpaper");
         assert_eq!(sanitize_id("123 abc"), "w-123-abc");
         assert_eq!(sanitize_id("My Cool Wallpaper"), "my-cool-wallpaper");
+    }
+
+    #[test]
+    fn rejects_traversal_ids_and_keeps_long_collision_ids_valid() {
+        let (lib, dir) = temp_lib("ids");
+        // A crafted id must not escape the library even if a folder matches.
+        let outside = dir.join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(
+            outside.join("wallpaper.json"),
+            serde_json::to_string(&sonora_wallpapers::bass_bloom()).unwrap(),
+        )
+        .unwrap();
+        assert!(!lib.is_user_wallpaper("../outside"));
+        assert!(lib.load("../outside").is_err());
+        assert!(lib.delete_user_doc("../outside").is_err());
+        assert!(outside.join("wallpaper.json").is_file());
+
+        // Long display names keep the collision suffix inside the 64 char limit.
+        let long = format!("{}-{}", "a".repeat(55), "b".repeat(20));
+        let first = lib.unique_id(&long);
+        assert!(is_valid_id(&first), "{first}");
+        assert_eq!(first.len(), 64);
+        let mut doc = sonora_wallpapers::bass_bloom();
+        doc.id = first.clone();
+        lib.save_user_doc(&doc, &BTreeMap::new()).expect("save long id");
+        let second = lib.unique_id(&long);
+        assert!(is_valid_id(&second), "{second}");
+        assert!(second.ends_with("-2"), "{second}");
+        assert_ne!(second, first);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn image_assets_round_trip_through_load() {
+        let (lib, dir) = temp_lib("assets");
+        let mut doc = sonora_wallpapers::bass_bloom();
+        doc.id = "image-test".into();
+        doc.layers.push(sonora_core::Layer {
+            id: "photo".into(),
+            name: "Photo".into(),
+            visible: true,
+            blend: sonora_core::BlendMode::Alpha,
+            transform: sonora_core::Transform::default(),
+            palette: ["#000000".into(), "#ffffff".into(), "#ff0000".into(), "#00ff00".into()],
+            kind: LayerKind::Image { asset: "photo.png".into() },
+        });
+        let mut assets = BTreeMap::new();
+        assets.insert("photo.png".to_string(), vec![1u8, 2, 3, 4, 5]);
+        lib.save_user_doc(&doc, &assets).expect("save with asset");
+        let loaded = lib.load("image-test").expect("load");
+        assert_eq!(
+            loaded.assets.get("photo.png").map(Vec::as_slice),
+            Some(&[1u8, 2, 3, 4, 5][..])
+        );
+        let _ = fs::remove_dir_all(dir);
     }
 }

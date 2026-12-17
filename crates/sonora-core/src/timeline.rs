@@ -26,28 +26,43 @@ impl TimelineTrack {
     /// Interpolated value at `t` (clamped to this track's keys). Uses
     /// smoothstep easing so motion eases in and out of each key.
     pub fn sample(&self, t: f32) -> Option<f32> {
-        if self.keys.is_empty() {
-            return None;
+        let mut iter = self.keys.iter();
+        let mut first = iter.next()?;
+        let mut last = first;
+        for key in iter {
+            if key.t < first.t {
+                first = key;
+            }
+            if key.t >= last.t {
+                last = key;
+            }
         }
-        let mut keys = self.keys.clone();
-        keys.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap_or(std::cmp::Ordering::Equal));
-        if t <= keys[0].t {
-            return Some(keys[0].value);
+        if t <= first.t {
+            return Some(first.value);
         }
-        let last = &keys[keys.len() - 1];
         if t >= last.t {
             return Some(last.value);
         }
-        for pair in keys.windows(2) {
-            let (a, b) = (&pair[0], &pair[1]);
-            if t >= a.t && t <= b.t {
-                let span = (b.t - a.t).max(1e-6);
-                let k = ((t - a.t) / span).clamp(0.0, 1.0);
-                let w = k * k * (3.0 - 2.0 * k);
-                return Some(a.value + (b.value - a.value) * w);
+        // Nearest keys on each side of `t`; ties keep the earliest key, the
+        // same order a stable sort by time would produce.
+        let mut before: Option<&Keyframe> = None;
+        let mut after: Option<&Keyframe> = None;
+        for key in &self.keys {
+            if key.t <= t {
+                if before.map(|b| key.t > b.t).unwrap_or(true) {
+                    before = Some(key);
+                }
+            } else if after.map(|a| key.t < a.t).unwrap_or(true) {
+                after = Some(key);
             }
         }
-        Some(last.value)
+        let (Some(a), Some(b)) = (before, after) else {
+            return Some(last.value);
+        };
+        let span = (b.t - a.t).max(1e-6);
+        let k = ((t - a.t) / span).clamp(0.0, 1.0);
+        let w = k * k * (3.0 - 2.0 * k);
+        Some(a.value + (b.value - a.value) * w)
     }
 }
 
