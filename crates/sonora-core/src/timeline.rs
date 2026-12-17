@@ -43,13 +43,17 @@ impl TimelineTrack {
         if t >= last.t {
             return Some(last.value);
         }
-        // Nearest keys on each side of `t`; ties keep the earliest key, the
-        // same order a stable sort by time would produce.
+        // Nearest keys on each side of `t`, matching a stable sort followed by
+        // an adjacent-pair scan: after a duplicate group its last key is the
+        // left anchor; at or before the group its first key is the anchor.
         let mut before: Option<&Keyframe> = None;
         let mut after: Option<&Keyframe> = None;
         for key in &self.keys {
             if key.t <= t {
-                if before.map(|b| key.t > b.t).unwrap_or(true) {
+                if before
+                    .map(|b| key.t > b.t || (key.t == b.t && b.t < t))
+                    .unwrap_or(true)
+                {
                     before = Some(key);
                 }
             } else if after.map(|a| key.t < a.t).unwrap_or(true) {
@@ -126,6 +130,36 @@ mod tests {
         assert!((mid - 0.5).abs() < 1e-6);
         let quarter = track.sample(0.5).unwrap();
         assert!(quarter > 0.05 && quarter < 0.2, "smoothstep eases into the key");
+    }
+
+    #[test]
+    fn duplicate_and_unsorted_keys_keep_sorted_window_semantics() {
+        let track = TimelineTrack {
+            id: "dup".into(),
+            target: "layer:bg:opacity".into(),
+            label: String::new(),
+            keys: vec![
+                Keyframe { t: 10.0, value: 5.0 },
+                Keyframe { t: 5.0, value: 1.0 },
+                Keyframe { t: 0.0, value: 0.0 },
+                Keyframe { t: 5.0, value: 3.0 },
+            ],
+        };
+        // At the duplicate time the first key of the group is the anchor.
+        let at5 = track.sample(5.0).unwrap();
+        assert!((at5 - 1.0).abs() < 1e-6, "at 5: {at5}");
+        // Past the duplicate time the last key of the group is the left anchor.
+        let at7 = track.sample(7.0).unwrap();
+        let w = 0.4_f32 * 0.4 * (3.0 - 2.0 * 0.4);
+        let expect = 3.0 + (5.0 - 3.0) * w;
+        assert!((at7 - expect).abs() < 1e-5, "at 7: {at7} vs {expect}");
+        // Before the duplicate group the first key of the group is the right anchor.
+        let at3 = track.sample(3.0).unwrap();
+        let w3 = 0.6_f32 * 0.6 * (3.0 - 2.0 * 0.6);
+        let expect3 = 0.0 + (1.0 - 0.0) * w3;
+        assert!((at3 - expect3).abs() < 1e-5, "at 3: {at3} vs {expect3}");
+        assert_eq!(track.sample(-1.0), Some(0.0));
+        assert_eq!(track.sample(11.0), Some(5.0));
     }
 
     #[test]

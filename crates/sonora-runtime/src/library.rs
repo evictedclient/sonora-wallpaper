@@ -280,7 +280,7 @@ impl Library {
     /// `base` (e.g. `my-wallpaper`, `my-wallpaper-2`, ...).
     pub fn unique_id(&self, base: &str) -> String {
         let base = sanitize_id(base);
-        if !self.exists(&base) && base != STARTER_TEMPLATE_ID {
+        if !self.exists(&base) {
             return base;
         }
         for n in 2..10_000u32 {
@@ -385,7 +385,7 @@ impl Library {
     pub fn import_package(&self, bytes: &[u8]) -> Result<WallpaperDoc, String> {
         let unpacked = unpack_package(bytes).map_err(|e| e.to_string())?;
         let mut doc = unpacked.doc;
-        if self.exists(&doc.id) || doc.id == STARTER_TEMPLATE_ID {
+        if self.exists(&doc.id) {
             doc.id = self.unique_id(&doc.id);
         }
         self.save_user_doc(&doc, &unpacked.assets)?;

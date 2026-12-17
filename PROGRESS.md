@@ -12,8 +12,8 @@ Verified state of Sonora 0.1.0 (2026-12-17, released).
 
 ## Verified
 
-- **Workspace tests** — `cargo test --workspace` passes (70 passed, 1 ignored):
-  - `sonora-core`: 21 passed
+- **Workspace tests** — `cargo test --workspace` passes (71 passed, 1 ignored):
+  - `sonora-core`: 22 passed
   - `sonora-wallpapers`: 5 passed (all built-ins valid and audio-reactive, slot values change with audio, parameters clamp, starter id reserved)
   - `sonora-runtime`: 14 passed (library storage, id traversal and long-id collision checks, image asset round trip, import/export, settings, pause policy, adaptive scale, status)
   - `sonora-audio`: 19 passed, 1 ignored (live loopback smoke test needs an active endpoint)
@@ -42,6 +42,12 @@ Verified state of Sonora 0.1.0 (2026-12-17, released).
 - Shader validation state resets on layer switch or external document change; a no-op edge filter was removed from layer deletion.
 - SDK and architecture docs now match the evaluator defaults (unconnected `a`/`b` = 0, `t` = 0.5), timeline overrides, and the `u.audio_c` layout (low-mid, high-mid, tempo/180, has-tempo).
 - Clippy fixes for newer stable toolchains: FFT bit-reversal loop iterates the table directly; JPEG readback uses `as_chunks::<4>()`.
+
+## Post-tag follow-up (on `main`, after the v0.1.0 tag)
+
+- `TimelineTrack::sample` keeps the sorted-window tie-break for duplicate keyframe times: the last key of a duplicate group is the left anchor once `t` is past it, and the first key is the anchor at or before it. The scan is still allocation-free; a duplicate + unsorted key test covers it (`sonora-core` now has 22 tests).
+- Removed two redundant `reactive-starter` checks now covered by `is_builtin_id`.
+- Verified locally with `cargo test -p sonora-core -p sonora-runtime` (22 + 14 passed) and clippy with Rust 1.95.0 and 1.100.1. CI runs the full workspace suite on this commit. The v0.1.0 release asset predates this fix.
 
 ## Not verified
 
