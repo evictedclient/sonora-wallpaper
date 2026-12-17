@@ -72,9 +72,10 @@ fn sonora_scene_uv(uv: vec2<f32>) -> vec2<f32> {
 }
 
 fn sonora_hash(p: vec2<f32>) -> f32 {
-    let q = fract(p * vec2<f32>(123.34, 456.21));
-    let r = q + dot(q, q + 45.32);
-    return fract(r.x * r.y);
+    // Hoskins-style hash: stable on GPUs at large integer coordinates.
+    var q = fract(vec3<f32>(p.x, p.y, p.x) * vec3<f32>(0.1031, 0.1030, 0.0973));
+    q = q + vec3<f32>(dot(q, q.yzx + vec3<f32>(33.33)));
+    return fract((q.x + q.y) * q.z);
 }
 
 fn sonora_noise(p: vec2<f32>) -> f32 {
@@ -105,6 +106,13 @@ fn sonora_hsv(h: f32, s: f32, v: f32) -> vec3<f32> {
     let p = abs(fract(vec3<f32>(h) + k) * 6.0 - 3.0);
     return v * mix(vec3<f32>(1.0), clamp(p - 1.0, vec3<f32>(0.0), vec3<f32>(1.0)), s);
 }
+
+// Premultiplied, opacity-aware output. Layer shaders return sonora_finish(colour)
+// so layer opacity (timeline fades) works with every blend mode.
+fn sonora_finish(col: vec3<f32>) -> vec4<f32> {
+    let op = clamp(u.time.w, 0.0, 1.0);
+    return vec4<f32>(max(col, vec3<f32>(0.0)) * op, op);
+}
 // End of Sonora prelude.
 
 "#;
@@ -133,7 +141,8 @@ fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     let inside = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
     let tint = textureSample(sonora_tex, sonora_samp, clamp(q, vec2<f32>(0.0), vec2<f32>(1.0)));
     let boost = 1.0 + 0.35 * u.controls.x + 0.25 * u.controls.z;
-    return vec4<f32>(tint.rgb * boost, tint.a * inside * u.transform.w);
+    let alpha = tint.a * inside * clamp(u.time.w, 0.0, 1.0);
+    return vec4<f32>(tint.rgb * boost * alpha, alpha);
 }
 "#;
 
@@ -279,7 +288,7 @@ mod tests {
     #[test]
     fn colors_parse_and_linearise() {
         assert_eq!(normalize_hex_color("#ABC").as_deref(), Some("#aabbcc"));
-        assert_eq!(normalize_hex_color("ff7a59").is_none(), true);
+        assert!(normalize_hex_color("ff7a59").is_none());
         let lin = hex_to_linear("#808080");
         assert!(lin[0] > 0.2 && lin[0] < 0.24);
     }

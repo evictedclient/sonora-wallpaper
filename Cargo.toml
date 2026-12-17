@@ -8,7 +8,7 @@ members = [
   "crates/sonora-wallpapers",
   "crates/sonora-runtime",
 ]
-exclude = [".worktrees"]
+exclude = [".worktrees", "apps/studio/src-tauri"]
 
 [workspace.package]
 version = "0.1.0"

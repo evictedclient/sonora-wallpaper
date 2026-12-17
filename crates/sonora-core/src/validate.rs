@@ -3,7 +3,7 @@ use thiserror::Error;
 
 use crate::graph::{node_input_names, node_spec};
 use crate::model::{
-    parse_slot, GraphNode, Layer, LayerKind, ParamSpec, ParamValue, SlotRef, WallpaperDoc, FORMAT_VERSION,
+    parse_slot, GraphNode, LayerKind, ParamSpec, ParamValue, SlotRef, WallpaperDoc, FORMAT_VERSION,
     LAYER_SLOTS, MAX_LAYERS, MAX_LAYER_COUNT_PARTICLES, MAX_NODES, MAX_PARAMS, MIN_LAYER_COUNT_PARTICLES,
     PACKAGE_FORMAT, POST_SLOTS,
 };
@@ -427,10 +427,8 @@ pub fn validate_issues(doc: &WallpaperDoc) -> Vec<String> {
                     issues.push(format!("Timeline layer property `{prop}` is not animatable."));
                 }
             }
-            Some(("post", _, prop)) => {
-                if !POST_SLOTS.contains(&prop) {
-                    issues.push(format!("Timeline post property `{prop}` is not animatable."));
-                }
+            Some(("post", _, prop)) if !POST_SLOTS.contains(&prop) => {
+                issues.push(format!("Timeline post property `{prop}` is not animatable."));
             }
             _ => {}
         }

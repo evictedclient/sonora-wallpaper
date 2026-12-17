@@ -98,10 +98,6 @@ impl PerformanceProfile {
 fn default_active() -> String {
     DEFAULT_WALLPAPER_ID.to_string()
 }
-fn default_true() -> bool {
-    true
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
